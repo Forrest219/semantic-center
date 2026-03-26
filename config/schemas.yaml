@@ -1,0 +1,384 @@
+# BI 语义中心 Schema 定义
+# 用于定义数据源的语义结构，包括表、字段、关系、术语等
+
+semantic_schema:
+  version: "1.0"
+  last_updated: "2026-03-27"
+
+# ============================================================
+# 数据源定义
+# ============================================================
+data_sources:
+  - id: "ds_orders"
+    name: "订单明细表"
+    name_en: "Orders"
+    description: "订单级明细表，记录所有销售交易数据"
+    type: "fact_table"
+    primary_key: "order_id"
+    granularity: "一行 = 一笔订单中的一个商品 (Order Line)"
+    source: "Tableau - 订单明细表"
+    fields:
+      - name: "order_id"
+        caption: "订单编号"
+        data_type: "string"
+        role: "dimension"
+        description: "唯一订单标识"
+
+      - name: "order_date"
+        caption: "订单日期"
+        data_type: "date"
+        role: "dimension"
+        description: "订单创建日期"
+
+      - name: "customer_id"
+        caption: "客户ID"
+        data_type: "string"
+        role: "dimension"
+        description: "客户唯一标识"
+
+      - name: "customer_name"
+        caption: "客户名称"
+        data_type: "string"
+        role: "dimension"
+        description: "客户公司/个人名称"
+
+      - name: "region"
+        caption: "区域"
+        data_type: "string"
+        role: "dimension"
+        description: "销售区域"
+        relationships:
+          - target: "ds_people.region"
+            type: "many_to_one"
+
+      - name: "category"
+        caption: "产品类别"
+        data_type: "string"
+        role: "dimension"
+        description: "产品三大分类：家具、办公用品、技术"
+
+      - name: "sub_category"
+        caption: "子类别"
+        data_type: "string"
+        role: "dimension"
+        description: "产品细分品类"
+
+      - name: "sales"
+        caption: "销售额"
+        data_type: "decimal"
+        role: "measure"
+        aggregation: "SUM"
+        format: "#,##0.00"
+        description: "商品销售金额（含折扣）"
+        business_terms:
+          - "收入"
+          - "营收"
+          - "销售收入"
+
+      - name: "quantity"
+        caption: "销量"
+        data_type: "integer"
+        role: "measure"
+        aggregation: "SUM"
+        description: "销售商品件数"
+
+      - name: "discount"
+        caption: "折扣"
+        data_type: "decimal"
+        role: "measure"
+        aggregation: "SUM"
+        description: "折扣金额"
+
+      - name: "profit"
+        caption: "利润"
+        data_type: "decimal"
+        role: "measure"
+        aggregation: "SUM"
+        format: "#,##0.00"
+        description: "销售额减成本后的金额，允许为负"
+        business_terms:
+          - "毛利"
+          - "净利润"
+
+  - id: "ds_people"
+    name: "人员明细表"
+    name_en: "People"
+    description: "人员映射表，将区域与销售人员关联"
+    type: "dimension_table"
+    primary_key: "region"
+    granularity: "一行 = 一个区域对应一个销售人员"
+    source: "Tableau - 人员明细表"
+    fields:
+      - name: "region"
+        caption: "区域"
+        data_type: "string"
+        role: "dimension"
+        description: "销售区域"
+
+      - name: "person"
+        caption: "销售人员"
+        data_type: "string"
+        role: "dimension"
+        description: "负责该区域的销售人员姓名"
+        aliases:
+          - "区域经理"
+          - "销售人员"
+          - "负责人"
+
+  - id: "ds_returns"
+    name: "退货明细表"
+    name_en: "Returns"
+    description: "记录订单退货信息"
+    type: "fact_table"
+    primary_key: "order_id"
+    granularity: "一行 = 一笔订单的退货标记"
+    source: "Tableau - 退货明细表"
+    fields:
+      - name: "order_id"
+        caption: "订单编号"
+        data_type: "string"
+        role: "dimension"
+        description: "关联订单号"
+        relationships:
+          - target: "ds_orders.order_id"
+            type: "one_to_one"
+
+      - name: "returned"
+        caption: "是否退货"
+        data_type: "string"
+        role: "dimension"
+        description: "订单是否发生退货 (Yes/No)"
+        values:
+          - "Yes"
+          - "No"
+
+# ============================================================
+# 计算字段定义
+# ============================================================
+calculated_fields:
+  - id: "cf_profit_ratio"
+    name: "利润率"
+    name_en: "Profit Ratio"
+    formula: "SUM(profit) / SUM(sales)"
+    data_type: "decimal"
+    format: "0.00%"
+    description: "利润占销售额的比例，衡量盈利能力"
+    business_terms:
+      - "毛利率"
+      - "净利润率"
+      - "利润率"
+    calculation_type: "AGG"
+    warnings:
+      - "禁止使用 AVG(profit/sales)"
+      - "必须基于聚合计算"
+
+  - id: "cf_return_rate"
+    name: "退货率"
+    name_en: "Return Rate"
+    formula: "COUNTD(IF returned='Yes' THEN order_id END) / COUNTD(order_id)"
+    data_type: "decimal"
+    format: "0.00%"
+    description: "退货订单占总订单的比例"
+    business_terms:
+      - "退货比例"
+      - "退货百分比"
+
+  - id: "cf_order_count"
+    name: "订单数"
+    name_en: "Order Count"
+    formula: "COUNTD(order_id)"
+    data_type: "integer"
+    description: "去重后的订单数量"
+
+# ============================================================
+# 表关系定义
+# ============================================================
+relationships:
+  - source: "ds_orders"
+    target: "ds_people"
+    type: "many_to_one"
+    join_keys:
+      - source_key: "region"
+        target_key: "region"
+    description: "订单通过区域关联到负责人员"
+
+  - source: "ds_orders"
+    target: "ds_returns"
+    type: "one_to_one"
+    join_keys:
+      - source_key: "order_id"
+        target_key: "order_id"
+    description: "订单与退货一一对应"
+
+# ============================================================
+# 业务术语映射
+# ============================================================
+business_glossary:
+  - term: "收入"
+    canonical_term: "销售额"
+    synonyms:
+      - "营收"
+      - "销售收入"
+      - "sales"
+
+  - term: "毛利"
+    canonical_term: "利润"
+    synonyms:
+      - "净利润"
+      - "profit"
+
+  - term: "毛利率"
+    canonical_term: "利润率"
+    synonyms:
+      - "利润率"
+      - "净利率"
+      - "profit_ratio"
+
+  - term: "销量"
+    canonical_term: "销量"
+    synonyms:
+      - "销售数量"
+      - "quantity"
+
+  - term: "退货率"
+    canonical_term: "退货率"
+    synonyms:
+      - "退货比例"
+      - "return_rate"
+
+# ============================================================
+# 分析场景定义
+# ============================================================
+analysis_scenarios:
+  - id: "as_sales_analysis"
+    name: "销售业绩分析"
+    questions:
+      - "哪个产品类别销售额最高？"
+      - "各区域销售额占比是多少？"
+      - "同比/环比增长了多少？"
+    metrics:
+      - "销售额"
+      - "利润"
+      - "利润率"
+    dimensions:
+      - "category"
+      - "region"
+      - "order_date"
+
+  - id: "as_profit_analysis"
+    name: "利润分析"
+    questions:
+      - "哪些产品线利润最高？"
+      - "利润率持续提升的产品线有哪些？"
+      - "哪个区域利润贡献最大？"
+    metrics:
+      - "利润"
+      - "利润率"
+    dimensions:
+      - "category"
+      - "sub_category"
+      - "region"
+
+  - id: "as_return_analysis"
+    name: "退货分析"
+    questions:
+      - "退货率是多少？"
+      - "哪些产品退货最多？"
+      - "退货对利润的影响？"
+    metrics:
+      - "退货率"
+      - "退货订单数"
+    dimensions:
+      - "category"
+      - "sub_category"
+      - "region"
+    requires_join:
+      - "ds_orders"
+      - "ds_returns"
+
+  - id: "as_person_performance"
+    name: "人员绩效分析"
+    questions:
+      - "销售冠军是谁？"
+      - "各人员销售额/利润排名？"
+      - "谁负责的区域利润最高？"
+    metrics:
+      - "销售额"
+      - "利润"
+    dimensions:
+      - "person"
+    requires_join:
+      - "ds_orders"
+      - "ds_people"
+
+# ============================================================
+# 业务规则定义
+# ============================================================
+business_rules:
+  - id: "br_profit_negative"
+    description: "利润允许为负"
+    rule: "profit >= 0 是常态，但亏损订单不应被过滤"
+    action: "在分析时不应排除负利润订单"
+
+  - id: "br_discount_threshold"
+    description: "折扣异常阈值"
+    rule: "折扣 > 30% 通常为促销行为"
+    indicator: "drill_down_on_high_discount"
+
+  - id: "br_profit_ratio_calc"
+    description: "利润率计算规则"
+    rule: "必须使用 SUM(profit) / SUM(sales)"
+    warning: "AVG(profit/sales) 会导致结果错误"
+
+  - id: "br_order_count_dedup"
+    description: "订单数去重规则"
+    rule: "COUNTD(order_id)"
+    warning: "COUNT(order_id) 会重复计算同一订单的多件商品"
+
+# ============================================================
+# AI Prompt 模板
+# ============================================================
+ai_prompts:
+  nl_to_sql_system: |
+    你是一个专业的 BI 数据分析师，擅长将自然语言问题转换为准确的 SQL 查询。
+
+    请严格遵循以下语义信息：
+
+    【术语定义】
+    {term_definitions}
+
+    【表关系】
+    {relationships}
+
+    【可用表】
+    {available_tables}
+
+    【计算字段规则】
+    {calculated_fields}
+
+    【业务规则】
+    {business_rules}
+
+    【重要约束】
+    1. 利润率必须使用 SUM(profit)/SUM(sales)，禁止使用 AVG(profit/sales)
+    2. 订单数必须使用 COUNTD(order_id) 去重
+    3. 利润允许为负，不应过滤负值
+    4. 退货分析需要关联退货表
+
+    请根据用户问题生成准确的 SQL 查询。
+
+  nl_to_sql_user: |
+    用户问题：{question}
+
+    请生成 SQL 查询。
+
+  semantic_search_system: |
+    你是一个 BI 语义搜索引擎。请根据用户输入找到最相关的语义信息。
+
+    支持的搜索类型：
+    - 字段搜索：查找字段的定义、格式、计算规则
+    - 术语搜索：查找业务术语的规范名称和同义词
+    - 关系搜索：查找表之间的关联关系
+    - 场景搜索：查找特定分析场景的指标和维度
+
+    请返回最相关的语义结果。

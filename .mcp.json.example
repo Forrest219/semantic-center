@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "tableau-bi-ksyun": {
+      "command": "npx",
+      "args": ["-y", "@tableau/mcp-server"],
+      "env": {
+        "SERVER": "https://bi.ksyun.com",
+        "SITE": "mcp",
+        "PAT_NAME": "for_mcp_test",
+        "PAT_VALUE": "your_pat_value_here"
+      }
+    },
+    "semantic-center": {
+      "command": "python",
+      "args": ["-m", "api.main"],
+      "cwd": "/path/to/semantic-center",
+      "env": {
+        "ANTHROPIC_API_KEY": "your_anthropic_api_key_here"
+      }
+    }
+  }
+}

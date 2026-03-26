@@ -1,0 +1,24 @@
+# Semantic Center Dependencies
+
+# Web Framework
+fastapi==0.109.2
+uvicorn==0.27.1
+
+# Vector Database
+milvus-lite==2.4.0
+pymilvus==2.4.0
+
+# Embedding
+sentence-transformers==2.5.1
+
+# NLP & AI
+langchain==0.1.17
+langchain-community==0.0.31
+anthropic==0.21.3
+
+# Configuration
+pyyaml==6.0.1
+pydantic==2.6.1
+
+# Utils
+python-dotenv==1.0.1

@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  # Milvus Lite - 轻量级嵌入模式，适合开发测试
+  milvus:
+    image: milvusdb/milvus:v2.4.0-lite
+    container_name: milvus
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    volumes:
+      - ./milvus-data:/milvus-data
+    environment:
+      - ETCD_USE_EMBED=true
+      - COMMON_STORAGETYPE=local
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  # Attu - Milvus 管理界面
+  attu:
+    image: zilliz/attu:v2.3
+    container_name: attu
+    ports:
+      - "3000:3000"
+    environment:
+      - MILVUS_URL=milvus:19530
+    depends_on:
+      - milvus
+
+  # Prometheus - 监控（可选）
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+
+networks:
+  default:
+    name: semantic-network
